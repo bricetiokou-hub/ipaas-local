@@ -1,0 +1,37 @@
+# =============================================================================
+# Entrées /etc/hosts pour la stack iPaaS locale (k3d)
+# À ajouter dans : C:\Windows\System32\drivers\etc\hosts (Windows)
+# Ou dans        : /etc/hosts (Linux/Mac/WSL2)
+# =============================================================================
+# Ces IPs pointent vers l'Ingress NGINX du cluster k3d exposé sur localhost
+
+127.0.0.1   kafka-ui.local
+127.0.0.1   schema-registry.local
+127.0.0.1   nifi.local
+127.0.0.1   minio.local
+127.0.0.1   minio-console.local
+127.0.0.1   flink.local
+127.0.0.1   apisix-dashboard.local
+127.0.0.1   openbao.local
+127.0.0.1   openmetadata.local
+
+# =============================================================================
+# Commande PowerShell pour ajouter automatiquement ces entrées (admin requis)
+# =============================================================================
+# $hostsFile = "C:\Windows\System32\drivers\etc\hosts"
+# $entries = @(
+#   "127.0.0.1   kafka-ui.local",
+#   "127.0.0.1   schema-registry.local",
+#   "127.0.0.1   nifi.local",
+#   "127.0.0.1   minio.local",
+#   "127.0.0.1   minio-console.local",
+#   "127.0.0.1   flink.local",
+#   "127.0.0.1   apisix-dashboard.local",
+#   "127.0.0.1   openbao.local",
+#   "127.0.0.1   openmetadata.local"
+# )
+# $entries | ForEach-Object {
+#   if (!(Get-Content $hostsFile | Select-String $_.Split("   ")[1])) {
+#     Add-Content -Path $hostsFile -Value $_
+#   }
+# }

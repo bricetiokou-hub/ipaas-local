@@ -1,0 +1,126 @@
+# =============================================================================
+# iPaaS Stack — values.openshift.yaml
+# Overrides pour OpenShift : SecurityContext désactivés, Routes, PVC OpenShift
+# =============================================================================
+
+global:
+  environment: openshift
+  domain: apps.cluster.example.com    # à remplacer par votre domaine OpenShift
+  storageClass: "ocs-storagecluster-ceph-rbd"   # ou thin-csi, gp2, etc.
+
+# -----------------------------------------------------------------------------
+# KAFKA — Strimzi sur OpenShift
+# -----------------------------------------------------------------------------
+kafka-operator:
+  securityContext:
+    runAsNonRoot: true
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+
+# -----------------------------------------------------------------------------
+# NiFi — OpenShift
+# -----------------------------------------------------------------------------
+nifi:
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 4
+      memory: 4Gi
+  ingress:
+    enabled: false  # Utiliser les Routes OpenShift à la place
+  route:
+    enabled: true
+    host: nifi.apps.cluster.example.com
+    tls:
+      termination: edge
+
+# -----------------------------------------------------------------------------
+# MinIO — OpenShift
+# -----------------------------------------------------------------------------
+minio:
+  mode: distributed
+  replicas: 4
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  persistence:
+    storageClass: "ocs-storagecluster-ceph-rbd"
+    size: 100Gi
+  ingress:
+    enabled: false
+  route:
+    enabled: true
+
+# -----------------------------------------------------------------------------
+# Flink — OpenShift
+# -----------------------------------------------------------------------------
+flink:
+  podSecurityContext:
+    runAsNonRoot: true
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+
+# -----------------------------------------------------------------------------
+# APISIX — OpenShift
+# -----------------------------------------------------------------------------
+apisix:
+  gateway:
+    type: ClusterIP
+  podSecurityContext:
+    runAsNonRoot: true
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+
+# -----------------------------------------------------------------------------
+# OpenBao — OpenShift
+# -----------------------------------------------------------------------------
+openbao:
+  server:
+    dev:
+      enabled: false
+    ha:
+      enabled: true
+      replicas: 3
+    podSecurityContext:
+      runAsNonRoot: true
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+    route:
+      enabled: true
+      host: openbao.apps.cluster.example.com
+
+# -----------------------------------------------------------------------------
+# OpenMetadata — OpenShift
+# -----------------------------------------------------------------------------
+openmetadata:
+  podSecurityContext:
+    runAsNonRoot: true
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+  ingress:
+    enabled: false
+  route:
+    enabled: true
+    host: openmetadata.apps.cluster.example.com

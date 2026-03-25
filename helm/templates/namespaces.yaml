@@ -1,0 +1,73 @@
+{{- /* Namespaces iPaaS */ -}}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-transport
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: transport
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-orchestration
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: orchestration
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-processing
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: processing
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-storage
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: storage
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-gateway
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: gateway
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-security
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: security
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-governance
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: governance
+    ipaas/environment: {{ .Values.global.environment }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ipaas-monitoring
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    ipaas/component: monitoring
+    ipaas/environment: {{ .Values.global.environment }}

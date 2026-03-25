@@ -1,0 +1,172 @@
+# =============================================================================
+# iPaaS Local — Helm Values (environnement local k3d)
+# =============================================================================
+# Override avec : helm install ipaas . -f my-values.yaml
+
+global:
+  domain: ipaas.local
+  storageClass: local-path
+  ingressClass: nginx
+  tlsEnabled: false
+  namespacePrefix: ipaas
+
+# ============================================================
+# Kafka (Strimzi KRaft)
+# ============================================================
+kafka:
+  enabled: true
+  version: "4.1.0"
+  replicas: 3
+  storage:
+    type: ephemeral   # Utiliser persistent-claim en production
+    size: 20Gi
+  config:
+    offsets.topic.replication.factor: "3"
+    transaction.state.log.replication.factor: "3"
+    default.replication.factor: "3"
+    min.insync.replicas: "2"
+    log.retention.hours: "168"
+  resources:
+    requests:
+      memory: 2Gi
+      cpu: 500m
+    limits:
+      memory: 4Gi
+      cpu: 2000m
+
+# ============================================================
+# Schema Registry
+# ============================================================
+schemaRegistry:
+  enabled: true
+  image: confluentinc/cp-schema-registry:7.6.0
+  compatibility: BACKWARD
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 1Gi
+      cpu: 500m
+
+# ============================================================
+# Kafka UI
+# ============================================================
+kafkaUi:
+  enabled: true
+  readonly: false
+  ingress:
+    host: kafka-ui.ipaas.local
+
+# ============================================================
+# MinIO
+# ============================================================
+minio:
+  enabled: true
+  mode: standalone   # distributed en production (4 nœuds)
+  auth:
+    rootUser: minioadmin
+    rootPassword: MinIO@dmin123
+  persistence:
+    size: 10Gi
+  buckets:
+    - raw-data
+    - processed-data
+    - audit-logs
+    - backups
+  ingress:
+    hostname: minio.ipaas.local
+  apiIngress:
+    hostname: minio-api.ipaas.local
+
+# ============================================================
+# NiFi
+# ============================================================
+nifi:
+  enabled: true
+  image: apache/nifi:1.23.2
+  jvmHeap:
+    min: 1g
+    max: 2g
+  persistence:
+    size: 10Gi
+  ingress:
+    host: nifi.ipaas.local
+
+# ============================================================
+# Apache Flink
+# ============================================================
+flink:
+  enabled: true
+  image: flink:1.18-scala_2.12
+  jobManager:
+    memory: 1024m
+    cpu: 0.5
+  taskManager:
+    replicas: 2
+    memory: 1536m
+    cpu: 0.5
+    taskSlots: 2
+  checkpointing:
+    interval: 60000   # 1 minute
+    mode: EXACTLY_ONCE
+    storage: s3://processed-data/flink-checkpoints/
+  ingress:
+    host: flink.ipaas.local
+
+# ============================================================
+# APISIX
+# ============================================================
+apisix:
+  enabled: true
+  ingress:
+    host: apisix.ipaas.local
+  dashboard:
+    enabled: true
+    host: apisix-dashboard.ipaas.local
+  adminKey: edd1c9f034335f136f87ad84b625c8f1
+
+# ============================================================
+# OpenBao
+# ============================================================
+openbao:
+  enabled: true
+  devMode: true   # NE PAS utiliser en production
+  devRootToken: root-token-local
+  ui: true
+  ingress:
+    host: openbao.ipaas.local
+
+# ============================================================
+# OpenMetadata
+# ============================================================
+openmetadata:
+  enabled: false   # Désactivé par défaut (lourd)
+  adminEmail: admin@openmetadata.org
+  adminPassword: Admin1234
+  ingress:
+    host: openmetadata.ipaas.local
+  mysql:
+    storageClass: local-path
+    size: 5Gi
+  elasticsearch:
+    storageClass: local-path
+    size: 5Gi
+
+# ============================================================
+# Applications simulées
+# ============================================================
+simulators:
+  enabled: true
+  erpApp:
+    port: 7001
+    image: python:3.12-slim
+  financeApp:
+    port: 7002
+    image: python:3.12-slim
+  iotApp:
+    port: 7003
+    image: python:3.12-slim
+  partenaireApp:
+    port: 7004
+    image: python:3.12-slim

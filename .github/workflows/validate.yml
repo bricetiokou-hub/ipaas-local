@@ -1,0 +1,140 @@
+name: Validate iPaaS Scripts
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  HELM_VERSION: "3.14.0"
+  TERRAFORM_VERSION: "1.7.0"
+
+jobs:
+  shellcheck:
+    name: ShellCheck — Bash Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: './scripts'
+          severity: warning
+          additional_files: 'scripts/install-linux.sh scripts/deploy-k8s.sh scripts/status.sh scripts/test-e2e.sh'
+
+  validate-helm:
+    name: Validate Helm Charts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Helm lint — umbrella chart
+        run: |
+          if [ -f helm/Chart.yaml ]; then
+            helm lint helm/ --strict
+          else
+            echo "No Helm chart found, skipping"
+          fi
+
+      - name: Helm template — dry run
+        run: |
+          if [ -f helm/Chart.yaml ]; then
+            helm template ipaas-test helm/ \
+              --set global.domain=ipaas.local \
+              --debug \
+              > /dev/null
+          fi
+
+  validate-terraform:
+    name: Validate Terraform Modules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Terraform Format Check
+        run: |
+          if [ -f terraform/main.tf ]; then
+            cd terraform
+            terraform fmt -check -recursive
+          else
+            echo "No Terraform files found, skipping"
+          fi
+
+      - name: Terraform Validate
+        run: |
+          if [ -f terraform/main.tf ]; then
+            cd terraform
+            terraform init -backend=false
+            terraform validate
+          fi
+
+  validate-docs:
+    name: Validate Documentation Links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Markdown files exist
+        run: |
+          required_docs=(
+            "README.md"
+            "docs/overview.md"
+            "docs/architecture/global.md"
+            "docs/architecture/data-flow.md"
+            "docs/architecture/security.md"
+            "docs/troubleshooting.md"
+          )
+          missing=0
+          for doc in "${required_docs[@]}"; do
+            if [ ! -f "$doc" ]; then
+              echo "❌ Missing: $doc"
+              missing=$((missing + 1))
+            else
+              echo "✅ Found: $doc"
+            fi
+          done
+          if [ $missing -gt 0 ]; then
+            echo "::error::$missing required documentation files are missing"
+            exit 1
+          fi
+
+  validate-scripts-syntax:
+    name: Validate Script Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check bash syntax
+        run: |
+          for script in scripts/*.sh; do
+            if [ -f "$script" ]; then
+              echo "Checking: $script"
+              bash -n "$script" || exit 1
+            fi
+          done
+          echo "✅ All bash scripts are syntactically valid"
+
+      - name: Check script permissions
+        run: |
+          for script in scripts/*.sh; do
+            if [ -f "$script" ] && [ ! -x "$script" ]; then
+              echo "⚠️  Script not executable: $script"
+            fi
+          done

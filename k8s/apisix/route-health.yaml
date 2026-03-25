@@ -1,0 +1,99 @@
+---
+# Route APISIX — GET /health → 200
+# A appliquer via l'Admin API d'APISIX après déploiement
+# curl -X PUT http://apisix-admin.ipaas-gateway:9180/apisix/admin/routes/1 \
+#   -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" \
+#   -d @route-health.json
+#
+# Équivalent JSON pour l'Admin API :
+# {
+#   "uri": "/health",
+#   "methods": ["GET"],
+#   "plugins": {
+#     "serverless-pre-function": {
+#       "phase": "rewrite",
+#       "functions": ["return function(conf, ctx) ngx.status = 200 ngx.say('OK') ngx.exit(200) end"]
+#     }
+#   }
+# }
+#
+# Ou via ConfigMap pour initialisation automatique :
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: apisix-routes-init
+  namespace: ipaas-gateway
+data:
+  init-routes.sh: |
+    #!/bin/bash
+    # Attend qu'APISIX soit prêt
+    until curl -s http://apisix-admin:9180/apisix/admin/routes \
+      -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" | grep -q "routes"; do
+      echo "En attente d'APISIX Admin API..."
+      sleep 5
+    done
+
+    # Crée la route /health
+    curl -X PUT http://apisix-admin:9180/apisix/admin/routes/1 \
+      -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "uri": "/health",
+        "methods": ["GET"],
+        "plugins": {
+          "serverless-pre-function": {
+            "phase": "rewrite",
+            "functions": ["return function(conf, ctx) ngx.status = 200 ngx.say(\"{\\\"status\\\":\\\"ok\\\",\\\"service\\\":\\\"apisix-ipaas\\\"}\") ngx.exit(200) end"]
+          }
+        }
+      }'
+    echo "Route /health créée."
+
+    # Crée une route upstream vers Kafka UI
+    curl -X PUT http://apisix-admin:9180/apisix/admin/upstreams/1 \
+      -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "name": "kafka-ui-upstream",
+        "type": "roundrobin",
+        "nodes": {
+          "kafka-ui.ipaas-monitoring:80": 1
+        }
+      }'
+
+    curl -X PUT http://apisix-admin:9180/apisix/admin/routes/2 \
+      -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "uri": "/kafka-ui/*",
+        "methods": ["GET", "POST", "PUT", "DELETE"],
+        "upstream_id": "1",
+        "plugins": {
+          "proxy-rewrite": {
+            "regex_uri": ["^/kafka-ui/(.*)", "/$1"]
+          }
+        }
+      }'
+    echo "Route /kafka-ui/* créée."
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: apisix-init-routes
+  namespace: ipaas-gateway
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: curlimages/curl:8.6.0
+          command: ["/bin/sh", "/scripts/init-routes.sh"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: apisix-routes-init
+            defaultMode: 0755

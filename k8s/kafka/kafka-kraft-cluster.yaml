@@ -1,0 +1,126 @@
+---
+# Kafka KRaft Cluster (no ZooKeeper) via Strimzi Operator
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  namespace: ipaas-transport
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  replicas: 1          # 3 en production (voir values.kubernetes.yaml)
+  roles:
+    - controller
+    - broker
+  storage:
+    type: ephemeral    # Remplacer par type: persistent-claim en production
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: Kafka
+metadata:
+  name: kafka
+  namespace: ipaas-transport
+  annotations:
+    strimzi.io/node-pools: enabled
+    strimzi.io/kraft: enabled
+spec:
+  kafka:
+    version: 3.7.0
+    metadataVersion: "3.7-IV4"
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+      - name: external
+        port: 9094
+        type: nodeport
+        tls: false
+        configuration:
+          bootstrap:
+            nodePort: 30092
+    config:
+      offsets.topic.replication.factor: 1       # 3 en production
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      log.retention.hours: 168                  # 7 jours
+      log.retention.bytes: -1
+      log.segment.bytes: 1073741824
+      auto.create.topics.enable: "true"
+      num.partitions: 3
+    resources:
+      requests:
+        memory: 512Mi
+        cpu: 250m
+      limits:
+        memory: 1Gi
+        cpu: 1000m
+    jvmOptions:
+      -Xms: 512m
+      -Xmx: 512m
+    readinessProbe:
+      initialDelaySeconds: 30
+      timeoutSeconds: 10
+    livenessProbe:
+      initialDelaySeconds: 30
+      timeoutSeconds: 10
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}
+---
+# Topic : test.echange.001
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: test-echange-001
+  namespace: ipaas-transport
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 3
+  replicas: 1
+  topicName: test.echange.001
+  config:
+    retention.ms: "604800000"    # 7 jours
+    cleanup.policy: delete
+    min.insync.replicas: "1"
+---
+# Topic : audit.events
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: audit-events
+  namespace: ipaas-transport
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 3
+  replicas: 1
+  topicName: audit.events
+  config:
+    retention.ms: "604800000"    # 7 jours
+    cleanup.policy: delete
+    min.insync.replicas: "1"
+---
+# Topic : dead.letter
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: dead-letter
+  namespace: ipaas-transport
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 3
+  replicas: 1
+  topicName: dead.letter
+  config:
+    retention.ms: "604800000"    # 7 jours
+    cleanup.policy: delete
+    min.insync.replicas: "1"

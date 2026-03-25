@@ -1,0 +1,32 @@
+# Secrets
+*.token
+*.key
+*-secret.yaml
+.env
+.env.*
+.git-credentials
+
+# Build artifacts
+node_modules/
+*.webm
+reports/html/
+videos/
+
+# Terraform state
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars.local
+
+# Logs
+*.log
+nohup.out
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+tests/playwright/videos/
+tests/playwright/evidence/
+tests/playwright/node_modules/

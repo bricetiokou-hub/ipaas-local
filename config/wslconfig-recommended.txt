@@ -1,0 +1,32 @@
+# =============================================================================
+# ~/.wslconfig — Configuration WSL2 recommandée pour la stack iPaaS
+# Emplacement : C:\Users\tioko\.wslconfig
+# IMPORTANT : Redémarrer WSL2 après modification : wsl --shutdown && wsl
+# =============================================================================
+
+[wsl2]
+# Mémoire allouée à WSL2 (12 Go sur 16 Go total)
+memory=12GB
+
+# Espace de swap
+swap=4GB
+
+# Nombre de processeurs virtuels
+processors=4
+
+# Forwarding localhost WSL2 → Windows (nécessaire pour accéder aux services)
+localhostForwarding=true
+
+# Compatibilité syscall (utile pour certaines images Docker)
+kernelCommandLine=vsyscall=emulate
+
+# Virtualisation imbriquée (utile pour k3d/k3s)
+nestedVirtualization=true
+
+# =============================================================================
+# NOTES :
+# - Si WSL2 utilise trop de mémoire : réduire memory=8GB
+# - Si Docker Desktop est lent au démarrage : vérifier que l'intégration
+#   WSL2 est activée dans Docker Desktop > Settings > Resources > WSL Integration
+# - Après modification : wsl --shutdown (attend 8s) puis relancer WSL2
+# =============================================================================

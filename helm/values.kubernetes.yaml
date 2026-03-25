@@ -1,0 +1,175 @@
+# =============================================================================
+# iPaaS Stack — values.kubernetes.yaml
+# Overrides pour Kubernetes production : HA, 3 brokers Kafka, HPA, StorageClass
+# =============================================================================
+
+global:
+  environment: kubernetes
+  domain: ipaas.example.com
+  storageClass: "fast-ssd"    # StorageClass de votre cloud/infra
+  imagePullSecrets:
+    - name: registry-credentials
+
+# -----------------------------------------------------------------------------
+# KAFKA — HA 3 brokers
+# -----------------------------------------------------------------------------
+kafka-operator:
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 1
+      memory: 1Gi
+
+# Kafka CR sera créé avec 3 replicas dans les manifests k8s/kafka/
+
+# -----------------------------------------------------------------------------
+# Kafka UI — HA
+# -----------------------------------------------------------------------------
+kafka-ui:
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 1
+      memory: 1Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+
+# -----------------------------------------------------------------------------
+# NiFi — Cluster mode
+# -----------------------------------------------------------------------------
+nifi:
+  replicaCount: 3
+  auth:
+    enabled: true
+    ldap:
+      enabled: true
+  resources:
+    requests:
+      cpu: 2
+      memory: 4Gi
+    limits:
+      cpu: 8
+      memory: 8Gi
+  persistence:
+    enabled: true
+    storageClass: "fast-ssd"
+    size: 50Gi
+
+# -----------------------------------------------------------------------------
+# MinIO — Distributed HA
+# -----------------------------------------------------------------------------
+minio:
+  mode: distributed
+  replicas: 4
+  drivesPerNode: 2
+  persistence:
+    storageClass: "fast-ssd"
+    size: 500Gi
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 4
+      memory: 8Gi
+  metrics:
+    serviceMonitor:
+      enabled: true
+
+# -----------------------------------------------------------------------------
+# Flink — HA avec HA Storage
+# -----------------------------------------------------------------------------
+flink:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2
+      memory: 2Gi
+
+# FlinkDeployment HA dans k8s/flink/flink-session-cluster.yaml
+
+# -----------------------------------------------------------------------------
+# APISIX — HA + TLS
+# -----------------------------------------------------------------------------
+apisix:
+  replicaCount: 3
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60
+  gateway:
+    tls:
+      enabled: true
+      servicePort: 443
+  etcd:
+    replicaCount: 3
+    persistence:
+      storageClass: "fast-ssd"
+      size: 20Gi
+
+# -----------------------------------------------------------------------------
+# OpenBao — HA Raft
+# -----------------------------------------------------------------------------
+openbao:
+  server:
+    dev:
+      enabled: false
+    ha:
+      enabled: true
+      replicas: 3
+      raft:
+        enabled: true
+    affinity: |
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: openbao
+            topologyKey: kubernetes.io/hostname
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+    dataStorage:
+      enabled: true
+      storageClass: "fast-ssd"
+      size: 10Gi
+
+# -----------------------------------------------------------------------------
+# OpenMetadata — HA + external DB
+# -----------------------------------------------------------------------------
+openmetadata:
+  replicaCount: 2
+  global:
+    authentication:
+      provider: google   # ou okta, saml, ldap selon l'environnement
+    database:
+      host: "postgres.databases.svc.cluster.local"   # base externe
+      databaseName: openmetadata_db
+      auth:
+        secretRef: openmetadata-db-credentials
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 4
+      memory: 4Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
